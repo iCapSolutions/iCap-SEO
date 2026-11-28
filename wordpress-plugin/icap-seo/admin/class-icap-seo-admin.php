@@ -24,6 +24,14 @@ class ICap_SEO_Admin
     private const NEAR_PAGE_ONE_DRAFT_META_KEY = '_icap_seo_near_page_one_draft';
     private const NEAR_PAGE_ONE_APPLIED_META_KEY = '_icap_seo_near_page_one_applied';
     private const NEAR_PAGE_ONE_TITLE_MAX_LENGTH = 70;
+    // Bulk alt text: suggestions waiting for review (site-wide, not per user), the
+    // images written per click (two AI requests of five), and how many pages are read.
+    private const BULK_ALT_DRAFTS_OPTION = 'icap_seo_bulk_alt_drafts';
+    private const BULK_ALT_COUNTS_TRANSIENT = 'icap_seo_bulk_alt_counts';
+    private const BULK_ALT_IMAGES_PER_RUN = 10;
+    private const BULK_ALT_IMAGES_PER_REQUEST = 5;
+    private const BULK_ALT_MAX_PAGES = 500;
+    private const BULK_ALT_MAX_LENGTH = 125;
     private const NEAR_PAGE_ONE_DESCRIPTION_MAX_LENGTH = 160;
     private const CANONICAL_URL_META_KEY = '_icap_seo_canonical_url';
     private const JSONLD_SCHEMA_TYPE_META_KEY = '_icap_seo_jsonld_schema_type';
@@ -293,6 +301,9 @@ class ICap_SEO_Admin
         add_action('admin_post_icap_seo_near_page_one_discard', [$this, 'handle_near_page_one_discard']);
         add_action('admin_post_icap_seo_near_page_one_undo', [$this, 'handle_near_page_one_undo']);
         add_action('admin_post_icap_seo_near_page_one_section', [$this, 'handle_near_page_one_section']);
+        add_action('admin_post_icap_seo_bulk_alt_generate', [$this, 'handle_bulk_alt_generate']);
+        add_action('admin_post_icap_seo_bulk_alt_apply', [$this, 'handle_bulk_alt_apply']);
+        add_action('admin_post_icap_seo_bulk_alt_discard', [$this, 'handle_bulk_alt_discard']);
         add_action('admin_post_icap_seo_preview_content_depth', [$this, 'handle_preview_content_depth']);
         add_action('admin_post_icap_seo_publish_content_depth', [$this, 'handle_publish_content_depth']);
         add_action('admin_post_icap_seo_discard_content_depth', [$this, 'handle_discard_content_depth']);
@@ -2392,6 +2403,310 @@ class ICap_SEO_Admin
             'content_key' => $content_key,
             'detail_tab' => 'ai-drafts',
         ]);
+    }
+
+    /**
+     * Images on published pages that have no alt text, one entry per image: the same
+     * attachment used on several pages, or in several sizes, is one entry. Featured
+     * images count when their Media Library alt text is empty.
+     *
+     * @return array{images: array<string, array>, page_count: int}
+     */
+    private function bulk_alt_candidates(): array
+    {
+        $post_types = array_values(array_diff(get_post_types(['public' => true]), ['attachment']));
+        $post_ids = get_posts([
+            'post_type' => $post_types,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => self::BULK_ALT_MAX_PAGES,
+            'orderby' => 'modified',
+            'order' => 'DESC',
+            'fields' => 'ids',
+            'no_found_rows' => true,
+        ]);
+
+        $images = [];
+        $pages = [];
+        $add = function (string $key, string $src, int $attachment_id, int $post_id, bool $in_content) use (&$images, &$pages): void {
+            if (!isset($images[$key])) {
+                $images[$key] = ['key' => $key, 'srcs' => [], 'attachment_id' => $attachment_id, 'post_ids' => []];
+            }
+            if ($in_content && !in_array($src, $images[$key]['srcs'], true)) {
+                $images[$key]['srcs'][] = $src;
+            }
+            if (!in_array($post_id, $images[$key]['post_ids'], true)) {
+                $images[$key]['post_ids'][] = $post_id;
+            }
+            $pages[$post_id] = true;
+        };
+
+        foreach ($post_ids as $post_id) {
+            $post_id = (int) $post_id;
+            foreach ($this->extract_image_tags((string) get_post_field('post_content', $post_id)) as $tag) {
+                if ($this->image_tag_alt_value($tag) !== '') {
+                    continue;
+                }
+                $src = $this->extract_image_src($tag);
+                if (!$this->bulk_alt_readable_src($src)) {
+                    continue;
+                }
+                $attachment_id = preg_match('/\bwp-image-(\d+)\b/', $tag, $matches) === 1 ? (int) $matches[1] : 0;
+                $add($attachment_id > 0 ? 'a' . $attachment_id : 'u' . md5($src), $src, $attachment_id, $post_id, true);
+            }
+
+            $thumbnail_id = (int) get_post_thumbnail_id($post_id);
+            if ($thumbnail_id > 0 && trim((string) get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true)) === '') {
+                $src = (string) wp_get_attachment_image_url($thumbnail_id, 'large');
+                if ($this->bulk_alt_readable_src($src)) {
+                    $add('a' . $thumbnail_id, $src, $thumbnail_id, $post_id, false);
+                }
+            }
+        }
+
+        return ['images' => $images, 'page_count' => count($pages)];
+    }
+
+    /** An image the AI can look at: a web address, and not an SVG (it reads photos and drawings, not vector files). */
+    private function bulk_alt_readable_src(string $src): bool
+    {
+        if (preg_match('#^https?://#i', $src) !== 1) {
+            return false;
+        }
+        $path = strtolower((string) wp_parse_url($src, PHP_URL_PATH));
+        return substr($path, -4) !== '.svg';
+    }
+
+    /** How many images lack alt text, for the Content Scores panel. Cached for 10 minutes. */
+    public function bulk_alt_counts(): array
+    {
+        $counts = get_transient(self::BULK_ALT_COUNTS_TRANSIENT);
+        if (is_array($counts)) {
+            return $counts;
+        }
+        $candidates = $this->bulk_alt_candidates();
+        $counts = ['images' => count($candidates['images']), 'pages' => $candidates['page_count']];
+        set_transient(self::BULK_ALT_COUNTS_TRANSIENT, $counts, 10 * MINUTE_IN_SECONDS);
+        return $counts;
+    }
+
+    public function bulk_alt_drafts(): array
+    {
+        $drafts = get_option(self::BULK_ALT_DRAFTS_OPTION, []);
+        return is_array($drafts) ? $drafts : [];
+    }
+
+    public function handle_bulk_alt_generate(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to do that.', 'icap-seo'));
+        }
+        check_admin_referer('icap_seo_bulk_alt_generate');
+        // Two AI requests that look at images can take a while.
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- some hosts disallow it; the default limit then applies.
+        }
+
+        $drafts = $this->bulk_alt_drafts();
+        $pending = array_filter(
+            $this->bulk_alt_candidates()['images'],
+            static fn(array $image): bool => !isset($drafts[$image['key']])
+        );
+        if (empty($pending)) {
+            $this->redirect_with_notice('bulk_alt_nothing_left', 'content-scores');
+            return;
+        }
+
+        // Each request looks at up to five images from one page, so the page title gives context.
+        $batches = [];
+        foreach (array_slice($pending, 0, self::BULK_ALT_IMAGES_PER_RUN, true) as $image) {
+            $context_post = (int) $image['post_ids'][0];
+            $batch_index = null;
+            foreach ($batches as $index => $batch) {
+                if ($batch['post_id'] === $context_post && count($batch['images']) < self::BULK_ALT_IMAGES_PER_REQUEST) {
+                    $batch_index = $index;
+                    break;
+                }
+            }
+            if ($batch_index === null) {
+                $batches[] = ['post_id' => $context_post, 'images' => []];
+                $batch_index = count($batches) - 1;
+            }
+            $batches[$batch_index]['images'][] = $image;
+        }
+
+        $site_name = trim((string) get_bloginfo('name'));
+        $written = 0;
+        $error_code = '';
+        foreach ($batches as $batch) {
+            $post = get_post($batch['post_id']);
+            if (!$post instanceof WP_Post) {
+                continue;
+            }
+            $image_urls = array_map(function (array $image): string {
+                // A mid-sized copy is plenty to describe, and quicker to send than the original.
+                $sized = $image['attachment_id'] > 0 ? (string) wp_get_attachment_image_url($image['attachment_id'], 'large') : '';
+                return $sized !== '' ? $sized : (string) $image['srcs'][0];
+            }, $batch['images']);
+            $content_key = (string) ($this->service_client->get_saved_content_score($post->ID)['content_key'] ?? sprintf('post_%d', $post->ID));
+            $result = $this->service_client->request_ai_content_draft($content_key, 'image_alt_text', [
+                'title' => (string) $post->post_title,
+                'site_name' => $site_name,
+                'post_type' => (string) $post->post_type,
+                'image_urls' => $image_urls,
+            ]);
+            if (!$result['success'] || empty($result['data']['draft_text'])) {
+                $error_code = $error_code !== '' ? $error_code : $this->extract_error_code($result);
+                continue;
+            }
+            $lines = $this->ai_lines_for_items((string) $result['data']['draft_text'], count($batch['images']));
+            foreach ($batch['images'] as $index => $image) {
+                $alt = trim(wp_strip_all_tags((string) ($lines[$index] ?? '')));
+                if ($alt === '') {
+                    continue;
+                }
+                $drafts[$image['key']] = array_merge($image, [
+                    'alt' => $this->trim_title_to_max_length($alt, self::BULK_ALT_MAX_LENGTH),
+                    'preview' => $image_urls[$index],
+                ]);
+                $written++;
+            }
+        }
+
+        update_option(self::BULK_ALT_DRAFTS_OPTION, $drafts, false);
+        if ($written === 0) {
+            $this->redirect_with_notice(
+                in_array($error_code, ['ai_credits_exhausted', 'ai_monthly_limit_reached', 'ai_draft_daily_limit_reached'], true)
+                    ? 'bulk_alt_no_credits'
+                    : 'bulk_alt_failed',
+                'content-scores'
+            );
+            return;
+        }
+        $this->redirect_with_notice('bulk_alt_ready', 'content-scores', ['bulk_alt_written' => (string) $written]);
+    }
+
+    /**
+     * Sets alt text on the <img> tags in $content that show this image and have none:
+     * matched by the image's addresses, or by WordPress's wp-image-ID class.
+     *
+     * @return array{content: string, count: int}
+     */
+    private function set_alt_for_image_in_content(string $content, array $srcs, int $attachment_id, string $alt): array
+    {
+        $count = 0;
+        $updated = preg_replace_callback('/<img\b[^>]*>/i', function (array $matches) use (&$count, $srcs, $attachment_id, $alt): string {
+            $tag = $matches[0];
+            if ($this->image_tag_alt_value($tag) !== '') {
+                return $tag;
+            }
+            $is_this_image = in_array($this->extract_image_src($tag), $srcs, true)
+                || ($attachment_id > 0 && preg_match('/\bwp-image-' . $attachment_id . '\b/', $tag) === 1);
+            if (!$is_this_image) {
+                return $tag;
+            }
+            $count++;
+            $escaped_alt = esc_attr($alt);
+            if (preg_match('/\balt\s*=\s*(["\']).*?\1/is', $tag) === 1) {
+                return (string) preg_replace('/\balt\s*=\s*(["\']).*?\1/is', 'alt="' . $escaped_alt . '"', $tag, 1);
+            }
+            return (string) preg_replace('/<img\b/i', '<img alt="' . $escaped_alt . '"', $tag, 1);
+        }, $content);
+        return ['content' => is_string($updated) ? $updated : $content, 'count' => $count];
+    }
+
+    public function handle_bulk_alt_apply(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to do that.', 'icap-seo'));
+        }
+        check_admin_referer('icap_seo_bulk_alt_apply');
+
+        $drafts = $this->bulk_alt_drafts();
+        // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- keys are checked against the stored drafts and values run through sanitize_text_field() below.
+        $chosen = isset($_POST['apply']) && is_array($_POST['apply']) ? array_map('sanitize_key', array_keys(wp_unslash($_POST['apply']))) : [];
+        $edited = isset($_POST['alt']) && is_array($_POST['alt']) ? wp_unslash($_POST['alt']) : [];
+        // phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+        // Group the chosen images by page, so each page is saved once.
+        $by_post = [];
+        $images_done = 0;
+        foreach ($chosen as $key) {
+            if (!isset($drafts[$key])) {
+                continue;
+            }
+            $image = $drafts[$key];
+            $alt = sanitize_text_field((string) ($edited[$key] ?? $image['alt']));
+            $alt = $this->trim_title_to_max_length($alt, self::BULK_ALT_MAX_LENGTH);
+            if ($alt === '') {
+                continue;
+            }
+            $attachment_id = (int) $image['attachment_id'];
+            if ($attachment_id > 0 && trim((string) get_post_meta($attachment_id, '_wp_attachment_image_alt', true)) === '') {
+                update_post_meta($attachment_id, '_wp_attachment_image_alt', $alt);
+            }
+            if (!empty($image['srcs'])) {
+                foreach ($image['post_ids'] as $post_id) {
+                    $by_post[(int) $post_id][] = ['srcs' => $image['srcs'], 'attachment_id' => $attachment_id, 'alt' => $alt];
+                }
+            }
+            unset($drafts[$key]);
+            $images_done++;
+        }
+
+        $pages_changed = 0;
+        foreach ($by_post as $post_id => $images) {
+            $post = get_post($post_id);
+            if (!$post instanceof WP_Post || !current_user_can('edit_post', $post_id)) {
+                continue;
+            }
+            $content = (string) $post->post_content;
+            $missing_before = $this->count_missing_alt_images($content);
+            $updated_count = 0;
+            foreach ($images as $image) {
+                $result = $this->set_alt_for_image_in_content($content, $image['srcs'], $image['attachment_id'], $image['alt']);
+                $content = $result['content'];
+                $updated_count += $result['count'];
+            }
+            if ($updated_count === 0) {
+                continue;
+            }
+            // Keeps the page as it was, so the change can be undone from its revisions.
+            wp_save_post_revision($post_id);
+            $saved = wp_update_post(['ID' => $post_id, 'post_content' => wp_slash($content)], true);
+            if (is_wp_error($saved)) {
+                continue;
+            }
+            $this->store_remediation_history_entry($post_id, ['images_alt_bulk'], [
+                'images_alt_before' => $missing_before,
+                'images_alt_after' => $this->count_missing_alt_images($content),
+                'images_alt_changed' => true,
+                'images_alt_updated_count' => $updated_count,
+            ]);
+            ICap_SEO_Local_Checks::clear_cache_for_post($post_id);
+            $pages_changed++;
+        }
+
+        update_option(self::BULK_ALT_DRAFTS_OPTION, $drafts, false);
+        delete_transient(self::BULK_ALT_COUNTS_TRANSIENT);
+        if ($images_done === 0) {
+            $this->redirect_with_notice('bulk_alt_nothing_selected', 'content-scores');
+            return;
+        }
+        $this->redirect_with_notice('bulk_alt_applied', 'content-scores', [
+            'bulk_alt_images' => (string) $images_done,
+            'bulk_alt_pages' => (string) $pages_changed,
+        ]);
+    }
+
+    public function handle_bulk_alt_discard(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to do that.', 'icap-seo'));
+        }
+        check_admin_referer('icap_seo_bulk_alt_discard');
+        delete_option(self::BULK_ALT_DRAFTS_OPTION);
+        $this->redirect_with_notice('bulk_alt_discarded', 'content-scores');
     }
 
     public function handle_preview_content_depth(): void
