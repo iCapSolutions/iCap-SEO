@@ -580,7 +580,7 @@ $notice_map = [
     'connection_unreachable' => ['type' => 'error', 'message' => __('Connection test could not reach the API. Verify network access and API availability.', 'icap-seo')],
     'connection_failed' => ['type' => 'error', 'message' => __('Connection test failed with an unexpected API response. Check logs and retry.', 'icap-seo')],
     'scan_queued' => ['type' => 'updated', 'message' => __('Scan request queued.', 'icap-seo')],
-    'scan_premium_required' => ['type' => 'error', 'message' => __('Scans from the iCap SEO service are part of Premium. The 35 on-site checks still run on every page under Content Scores, free.', 'icap-seo')],
+    'scan_premium_required' => ['type' => 'error', 'message' => __('Scans from the iCap SEO service are part of Premium. The 36 on-site checks still run on every page under Content Scores, free.', 'icap-seo')],
     'content_rescan_complete' => ['type' => 'updated', 'message' => __('Page rescan completed. Recommendations refreshed from the latest scan snapshot.', 'icap-seo')],
     'content_rescan_key_missing' => ['type' => 'error', 'message' => __('Page rescan failed: content key is required.', 'icap-seo')],
     'content_rescan_not_found' => ['type' => 'error', 'message' => __('Page rescan could not find this content item via the WordPress REST API.', 'icap-seo')],
@@ -642,6 +642,13 @@ $notice_map = [
     'remediation_auth_error' => ['type' => 'error', 'message' => __('Remediation request failed authentication. Re-register the site credentials and retry.', 'icap-seo')],
     'remediation_preview_unavailable' => ['type' => 'error', 'message' => __('Remediation preview is temporarily unavailable. Please retry shortly.', 'icap-seo')],
     'remediation_preview_failed' => ['type' => 'error', 'message' => __('Remediation preview failed with an unexpected response.', 'icap-seo')],
+    'bulk_alt_ready' => ['type' => 'updated', 'message' => __('Alt text is ready to review below. Nothing on your pages changes until you apply it.', 'icap-seo')],
+    'bulk_alt_applied' => ['type' => 'updated', 'message' => __('Alt text applied.', 'icap-seo')],
+    'bulk_alt_discarded' => ['type' => 'updated', 'message' => __('Suggestions discarded. Nothing on your pages changed.', 'icap-seo')],
+    'bulk_alt_nothing_left' => ['type' => 'updated', 'message' => __('Every image on your published pages has alt text, or already has a suggestion waiting below.', 'icap-seo')],
+    'bulk_alt_nothing_selected' => ['type' => 'error', 'message' => __('Nothing applied: tick at least one image.', 'icap-seo')],
+    'bulk_alt_no_credits' => ['type' => 'error', 'message' => __('Not enough AI credits left to write alt text. Add credits on the Account tab, then try again.', 'icap-seo')],
+    'bulk_alt_failed' => ['type' => 'error', 'message' => __('The AI could not write alt text just now. The images must be reachable from the internet. Please try again shortly.', 'icap-seo')],
     'near_page_one_suggestions_ready' => ['type' => 'updated', 'message' => __('Suggestions are ready. Review them below; nothing changes on the page until you apply them.', 'icap-seo')],
     'near_page_one_applied' => ['type' => 'updated', 'message' => __('Applied. Google usually takes a few days to a few weeks to show the change; this list will show the position before and after.', 'icap-seo')],
     'near_page_one_undone' => ['type' => 'updated', 'message' => __('Undone. The page has its previous search title and description again.', 'icap-seo')],
@@ -858,6 +865,28 @@ if ($notice_code === 'remediation_apply_title_updated') {
     }
     if ($notice_override_message !== '') {
         $notice_override_message = trim($notice_override_message) . ' ' . __('Open this page again to see its new score.', 'icap-seo');
+    }
+}
+if ($notice_code === 'bulk_alt_ready' || $notice_code === 'bulk_alt_applied') {
+    // phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only display state; changes nothing.
+    $bulk_alt_written = isset($_GET['bulk_alt_written']) ? absint(wp_unslash($_GET['bulk_alt_written'])) : 0;
+    $bulk_alt_images = isset($_GET['bulk_alt_images']) ? absint(wp_unslash($_GET['bulk_alt_images'])) : 0;
+    $bulk_alt_pages = isset($_GET['bulk_alt_pages']) ? absint(wp_unslash($_GET['bulk_alt_pages'])) : 0;
+    // phpcs:enable WordPress.Security.NonceVerification.Recommended
+    if ($notice_code === 'bulk_alt_ready' && $bulk_alt_written > 0) {
+        $notice_override_message = sprintf(
+            /* translators: %d: number of images */
+            _n('Alt text written for %d image. Review it below; nothing changes until you apply it.', 'Alt text written for %d images. Review them below; nothing changes until you apply them.', $bulk_alt_written, 'icap-seo'),
+            $bulk_alt_written
+        );
+    }
+    if ($notice_code === 'bulk_alt_applied') {
+        $notice_override_message = sprintf(
+            /* translators: 1: number of images, 2: number of pages */
+            __('Alt text applied to %1$d image(s), on %2$d page(s). WordPress saved a revision of each page first, so you can undo it from that page\'s revision history.', 'icap-seo'),
+            $bulk_alt_images,
+            $bulk_alt_pages
+        );
     }
 }
 if ($notice_code === 'content_rescan_complete') {
@@ -1419,6 +1448,92 @@ if ($notice_code === 'remediation_apply_noop') {
                     <?php endif; ?>
                 </div>
             </div>
+            <?php
+            $bulk_alt_drafts = $this->bulk_alt_drafts();
+            $bulk_alt_counts = $this->bulk_alt_counts();
+            // Two requests of up to five images each.
+            $bulk_alt_estimate = (float) ($ai_credit_pricing['estimates']['image_alt_text'] ?? 0);
+            $bulk_alt_cost_text = !empty($ai_credit_pricing['metered']) && $bulk_alt_estimate > 0
+                /* translators: %s: typical number of AI credits */
+                ? sprintf(__('Usually about %s AI credits for 10 images.', 'icap-seo'), icap_seo_format_credits($bulk_alt_estimate * 2))
+                : sprintf(_n('Uses up to %d AI credit for 10 images.', 'Uses up to %d AI credits for 10 images.', 12, 'icap-seo'), 12);
+            ?>
+            <?php if ($bulk_alt_counts['images'] > 0 || !empty($bulk_alt_drafts)) : ?>
+            <div class="icap-seo-panel" id="icap-seo-bulk-alt">
+                <h3 class="icap-seo-section-heading"><?php esc_html_e('Images without alt text', 'icap-seo'); ?></h3>
+                <p><?php
+                echo esc_html(sprintf(
+                    /* translators: 1: number of images, 2: number of pages */
+                    __('%1$d image(s) on %2$d published page(s) have no alt text. Alt text describes an image for people using screen readers and for search engines.', 'icap-seo'),
+                    (int) $bulk_alt_counts['images'],
+                    (int) $bulk_alt_counts['pages']
+                ));
+                ?></p>
+                <?php if (!$service_is_premium) : ?>
+                    <p><?php esc_html_e('With AI Improvements, iCap SEO looks at each image and writes alt text for you to review. You can also fix one page at a time with the free alt text fix on its Recommendations tab.', 'icap-seo'); ?></p>
+                    <p><a class="button button-primary" href="<?php echo esc_url(add_query_arg(['page' => 'icap-seo', 'tab' => 'account'], admin_url('admin.php')) . ($service_is_registered ? '#icap-seo-billing' : '')); ?>"><?php echo $service_is_registered ? esc_html__('Upgrade to Premium', 'icap-seo') : esc_html__('Register to connect', 'icap-seo'); ?></a></p>
+                <?php else : ?>
+                    <?php if ($bulk_alt_counts['images'] > count($bulk_alt_drafts)) : ?>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="icap-seo-async-scan-form" data-progress-label="<?php esc_attr_e('Looking at images and writing alt text…', 'icap-seo'); ?>">
+                            <input type="hidden" name="action" value="icap_seo_bulk_alt_generate">
+                            <?php wp_nonce_field('icap_seo_bulk_alt_generate'); ?>
+                            <button type="submit" class="button button-primary icap-seo-ai-button"><?php esc_html_e('Write alt text for the next 10 images', 'icap-seo'); ?></button>
+                            <span class="description"><?php echo esc_html($bulk_alt_cost_text); ?></span>
+                        </form>
+                    <?php endif; ?>
+                    <?php if (!empty($bulk_alt_drafts)) : ?>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:12px;">
+                            <input type="hidden" name="action" value="icap_seo_bulk_alt_apply">
+                            <?php wp_nonce_field('icap_seo_bulk_alt_apply'); ?>
+                            <div class="icap-seo-table-wrap">
+                                <table class="wp-list-table widefat striped">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:2em;"><span class="screen-reader-text"><?php esc_html_e('Apply', 'icap-seo'); ?></span></th>
+                                            <th style="width:96px;"><?php esc_html_e('Image', 'icap-seo'); ?></th>
+                                            <th><?php esc_html_e('Suggested alt text', 'icap-seo'); ?></th>
+                                            <th><?php esc_html_e('Used on', 'icap-seo'); ?></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($bulk_alt_drafts as $bulk_alt_key => $bulk_alt_row) :
+                                            $bulk_alt_key = sanitize_key((string) $bulk_alt_key);
+                                            $bulk_alt_post_ids = array_map('intval', is_array($bulk_alt_row['post_ids'] ?? null) ? $bulk_alt_row['post_ids'] : []);
+                                            ?>
+                                            <tr>
+                                                <td><input type="checkbox" name="apply[<?php echo esc_attr($bulk_alt_key); ?>]" value="1" checked aria-label="<?php esc_attr_e('Apply this alt text', 'icap-seo'); ?>"></td>
+                                                <td><img src="<?php echo esc_url((string) ($bulk_alt_row['preview'] ?? '')); ?>" alt="" loading="lazy" style="max-width:88px;max-height:88px;height:auto;"></td>
+                                                <td><input type="text" class="large-text" maxlength="125" name="alt[<?php echo esc_attr($bulk_alt_key); ?>]" value="<?php echo esc_attr((string) ($bulk_alt_row['alt'] ?? '')); ?>"></td>
+                                                <td><?php
+                                                $bulk_alt_links = [];
+                                                foreach (array_slice($bulk_alt_post_ids, 0, 3) as $bulk_alt_post_id) {
+                                                    $bulk_alt_links[] = '<a href="' . esc_url((string) get_permalink($bulk_alt_post_id)) . '" target="_blank" rel="noopener noreferrer">' . esc_html(get_the_title($bulk_alt_post_id)) . '</a>';
+                                                }
+                                                echo wp_kses(implode(', ', $bulk_alt_links), ['a' => ['href' => [], 'target' => [], 'rel' => []]]);
+                                                if (count($bulk_alt_post_ids) > 3) {
+                                                    /* translators: %d: number of other pages */
+                                                    echo esc_html(sprintf(__(' and %d more', 'icap-seo'), count($bulk_alt_post_ids) - 3));
+                                                }
+                                                if (empty($bulk_alt_row['srcs'])) {
+                                                    echo '<br><span class="description">' . esc_html__('Featured image: saved in the Media Library', 'icap-seo') . '</span>';
+                                                }
+                                                ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p><button type="submit" class="button button-primary"><?php esc_html_e('Apply selected alt text', 'icap-seo'); ?></button></p>
+                        </form>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                            <input type="hidden" name="action" value="icap_seo_bulk_alt_discard">
+                            <?php wp_nonce_field('icap_seo_bulk_alt_discard'); ?>
+                            <button type="submit" class="button-link"><?php esc_html_e('Discard all suggestions', 'icap-seo'); ?></button>
+                        </form>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
             <div class="icap-seo-table-wrap">
                 <table class="widefat striped">
                     <thead>

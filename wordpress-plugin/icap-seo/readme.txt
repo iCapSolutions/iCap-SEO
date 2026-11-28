@@ -4,7 +4,7 @@ Tags: seo audit, seo checker, orphan pages, internal links, schema
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.167
+Stable tag: 0.1.168
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,7 +36,7 @@ A Premium subscription adds, on top of that:
 
 * **Scans from outside your site**: up to 100 pages per scan, requested from our servers.
 * **3 checks that need an outside view of your site**: whether each page is reachable by a crawler, and broken links across your pages, requested from our servers, within a limit per scan.
-* **AI Improvements**: AI-drafted titles, descriptions, headings, alt text, internal links, expanded content, rewrites, and grammar fixes, plus search titles, descriptions and new sections aimed at a Near page one page's searches. Premium is billed yearly or monthly; the yearly plan includes 25 AI credits a year, and anyone on Premium can buy more.
+* **AI Improvements**: AI-drafted titles, descriptions, headings, alt text (one page at a time or 10 images at a time across the site), internal links, expanded content, rewrites, and grammar fixes, plus search titles, descriptions and new sections aimed at a Near page one page's searches. Premium is billed yearly or monthly; the yearly plan includes 25 AI credits a year, and anyone on Premium can buy more.
 
 Everything in the "Runs on your site" list above works the same with or without Premium, and without registering.
 
@@ -136,6 +136,9 @@ Optional, off by default. Only if you tick "IndexNow pings" under Advanced on th
 6. Account — your plan, Google connection and billing in one place.
 
 == Changelog ==
+
+= 0.1.168 =
+* Content Scores shows how many images on your published pages have no alt text, featured images included. With AI Improvements, iCap SEO looks at them 10 at a time and writes alt text for you to review and edit. Applying fills in every page that uses each image (WordPress keeps a revision of each) and the image's Media Library alt text when that's empty.
 
 = 0.1.167 =
 * Near page one: "Pages you changed" now shows each search's position when its suggestions were written and over the last 28 days, with how far it moved, plus the page's position across all searches. Pages that leave the Near page one list keep showing their results.
