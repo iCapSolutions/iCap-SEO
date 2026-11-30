@@ -4,7 +4,7 @@ Tags: seo audit, seo checker, orphan pages, internal links, schema
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.168
+Stable tag: 0.1.169
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ iCap SEO checks your pages for common SEO problems, explains what it finds in pl
 
 **Runs on your site, no account needed**
 
-* **35 on-page checks** for every post and page: title tag and length, meta description and length, H1, HTTPS, robots meta rules (noindex, nofollow, noimageindex, nosnippet), robots.txt, security headers, content depth, readability (reading ease, long sentences, transition words, passive voice), heading and paragraph structure, image alt text, width/height and lazy loading, canonical URL, structured data (JSON-LD presence, @type, and required properties), internal links, external references, and internal nofollow links. They read the page from your own site; nothing is sent anywhere.
+* **36 on-page checks** for every post and page: title tag and length, meta description and length, H1, HTTPS, robots meta rules (noindex, nofollow, noimageindex, nosnippet), robots.txt, security headers, content depth, readability (reading ease, long sentences, transition words, passive voice), heading and paragraph structure, image alt text, width/height and lazy loading, canonical URL, structured data (JSON-LD presence, @type, and required properties), internal links, external references, internal nofollow links, and pages no other page or menu links to. They read the page from your own site; nothing is sent anywhere.
 * **Check all pages**: run those checks across your published pages at once and see a site-wide score, with results and fixes for each page.
 * **Link check**: find broken links on any page when you click Check links.
 * **One-click fixes** for those checks: titles, meta descriptions, H1, alt text, image dimensions, lazy loading, canonical URL, JSON-LD structured data, headings, paragraphs, and internal links. Checks that need a judgment call, such as readability or robots rules, explain what to change. They are applied directly on your site. With AI Improvements, some of these fixes use AI-drafted text instead of the built-in templates.
@@ -79,8 +79,8 @@ Used for site registration, subscription status, the free Google reports, and th
 
 * Service host: api.icapsolutions.com (API only, no web page)
 * Registration data: the site URL and name, the site's admin email address, the WordPress and plugin versions, and the site's time zone, plus the email address you enter when requesting a token.
-* Requests after registration: the site ID and access token issued at registration and the plugin version, with the post IDs or page keys involved. Scans fetch your public pages from our servers. Fix previews send the issue codes you select.
-* AI draft requests: the page's title and text, the site name, the post type, the target length, the titles of related posts offered as links, and the page's image URLs.
+* Requests after registration: the site ID and access token issued at registration and the plugin version, with the post IDs or page keys involved. Scans fetch your public pages from our servers. Fix previews send the issue codes you select. The Pages you changed list on SEO Performance sends the addresses of pages you changed through Near page one, with their target searches, to look up their current Search Console positions.
+* AI draft requests: the page's title and text, the site name, the post type, the target length, the titles of related posts offered as links, and the page's image URLs. Near page one suggestions also send the Search Console searches the page nearly ranks for.
 * Billing and Google connections: the address of your WordPress dashboard, so you can be sent back to it. Starting a checkout also sends the plan you chose (yearly or monthly).
 * When: when you click Get started, request a token, register, test the connection, run a scan, preview a fix, request an AI draft, or check billing status. Once the site is registered, opening the plugin's pages also refreshes billing status and loads saved results. Nothing is sent until you take one of these actions.
 * Privacy policy: https://www.icapsolutions.com/about/privacy-policy.html
@@ -110,7 +110,7 @@ Subscriptions and AI credit purchases are handled by Stripe Checkout and the Str
 
 Optional, free for registered sites. Connected from the Account tab with your own Google account, using read-only access. Your browser is sent to Google to approve access, and the data is fetched by the iCap SEO service and shown in your WordPress dashboard.
 
-* Data used: Search Console search performance and indexing data for properties you have verified, and Google Analytics (GA4) traffic data for the property you choose. Your Google account name and email are used to show which account is connected.
+* Data used: Search Console search performance (including which searches each page appears for) and indexing data for properties you have verified, and Google Analytics (GA4) traffic data for the property you choose. Your Google account name and email are used to show which account is connected.
 * When: when you connect the account, and when the Overview, SEO Performance, Site Analytics, Keywords, or Content Scores tabs request this data.
 * Revoke at any time from the plugin's Account tab or from your Google Account's connected apps page.
 * Google privacy policy: https://policies.google.com/privacy
@@ -136,6 +136,11 @@ Optional, off by default. Only if you tick "IndexNow pings" under Advanced on th
 6. Account — your plan, Google connection and billing in one place.
 
 == Changelog ==
+
+= 0.1.169 =
+* Screens and the readme now say 36 free on-site checks everywhere (a few still said 35).
+* The readme's External services section lists what Near page one sends: the searches a page nearly ranks for with AI suggestions, and the addresses and searches of pages you changed when their positions are looked up.
+* Translator notes for two AI credit labels.
 
 = 0.1.168 =
 * Content Scores shows how many images on your published pages have no alt text, featured images included. With AI Improvements, iCap SEO looks at them 10 at a time and writes alt text for you to review and edit. Applying fills in every page that uses each image (WordPress keeps a revision of each) and the image's Media Library alt text when that's empty.
