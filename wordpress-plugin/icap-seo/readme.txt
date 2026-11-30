@@ -4,7 +4,7 @@ Tags: seo audit, seo checker, orphan pages, internal links, schema
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.168
+Stable tag: 0.1.169
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,33 +12,37 @@ SEO audit and checker with one-click fixes for titles, meta descriptions, schema
 
 == Description ==
 
-iCap SEO checks your pages for common SEO problems, explains what it finds in plain language, and fixes most of it for you, either with one click or with a preview you approve first.
+iCap SEO is an SEO audit and SEO checker for WordPress that fixes what it finds. It checks every page on your site, explains each problem in plain language, and fixes most of them in one click, or with a preview you approve first: titles, meta descriptions, headings, image alt text, schema (structured data), internal links, and orphan pages that nothing links to.
 
-**Runs on your site, no account needed**
+The checks and fixes run on your own site, free, with no account. A free registration adds Google Search Console and Google Analytics reports, including Near page one: the pages that are closest to Google's first page, so you know where a small fix wins the most traffic.
 
-* **35 on-page checks** for every post and page: title tag and length, meta description and length, H1, HTTPS, robots meta rules (noindex, nofollow, noimageindex, nosnippet), robots.txt, security headers, content depth, readability (reading ease, long sentences, transition words, passive voice), heading and paragraph structure, image alt text, width/height and lazy loading, canonical URL, structured data (JSON-LD presence, @type, and required properties), internal links, external references, and internal nofollow links. They read the page from your own site; nothing is sent anywhere.
-* **Check all pages**: run those checks across your published pages at once and see a site-wide score, with results and fixes for each page.
-* **Link check**: find broken links on any page when you click Check links.
-* **One-click fixes** for those checks: titles, meta descriptions, H1, alt text, image dimensions, lazy loading, canonical URL, JSON-LD structured data, headings, paragraphs, and internal links. Checks that need a judgment call, such as readability or robots rules, explain what to change. They are applied directly on your site. With AI Improvements, some of these fixes use AI-drafted text instead of the built-in templates.
-* **Editor panel**: the page's Content Scores score with a Check now button, live checks as you type, a search result preview, and a social preview in the block editor, plus a classic editor meta box.
-* **Social sharing tags, a redirect manager with a 404 log, an llms.txt file, Local SEO, and optional IndexNow pings**: Open Graph and X Card tags, old-URL-to-new-URL redirects, a log of pages visitors hit that don't exist, a generated `/llms.txt`, LocalBusiness structured data (address, phone, hours), and IndexNow notifications on publish, update, or delete (off by default).
+**SEO audit for every page, free and on your site**
 
-**Free with registration**
+* **36 on-page checks** for every post and page: title tag and length, meta description and length, H1, HTTPS, robots meta rules (noindex, nofollow, noimageindex, nosnippet), robots.txt, security headers, content depth, readability (reading ease, long sentences, transition words, passive voice), heading and paragraph structure, image alt text, width/height and lazy loading, canonical URL, structured data (JSON-LD presence, @type, and required properties), internal links, external references, internal nofollow links, and pages no other page or menu links to. They read the page from your own site; nothing is sent anywhere.
+* **Site-wide SEO audit**: Check all pages runs those checks across your published pages at once and gives a site-wide score, with results and fixes for each page.
+* **One-click fixes**: titles, meta descriptions, H1, alt text, image dimensions, lazy loading, canonical URL, JSON-LD schema, headings, paragraphs, and internal links. Checks that need a judgment call, such as readability or robots rules, explain what to change. With AI Improvements, some of these fixes use AI-drafted text instead of the built-in templates.
+* **Orphan pages and internal links**: find pages that no other page or menu links to, which search engines can easily miss, and add links to them from related pages in one click. WordPress keeps a revision of every page it edits.
+* **Broken link checker**: find broken links on any page when you click Check links.
+* **Editor panel**: the page's score with a Check now button, live checks as you type, a search result preview, and a social preview in the block editor, plus a classic editor meta box.
+* **Also included**: Open Graph and X Card social tags, a redirect manager with a 404 log, a generated `/llms.txt`, LocalBusiness schema for Local SEO (address, phone, hours), and IndexNow pings on publish, update, or delete (off by default).
+
+**Free with registration: Google Search Console and Analytics**
 
 Registering the site (free) connects it to the iCap SEO service, which runs on our servers and adds:
 
-* **Google Search Console and Google Analytics reports**: search performance, traffic, and keywords, from your own Google account.
-* **Near page one**: the pages Google shows just past its first page (positions 8 to 20) for real searches, with the extra clicks reaching the top would bring.
+* **Google Search Console and Google Analytics reports**: clicks, impressions, positions, keywords, and traffic, from your own Google account.
+* **Near page one**: the pages Google shows just past its first page (positions 8 to 20) for real searches, with the extra clicks reaching the top would bring. Searches for your own site name are listed separately, with what to check instead.
 
-**Optional Premium service**
+**Optional Premium: AI Improvements and outside scans**
 
 A Premium subscription adds, on top of that:
 
+* **AI Improvements**: AI-drafted titles, meta descriptions, headings, alt text (one page at a time, or 10 images at a time across the site), internal links, expanded content, rewrites, and grammar fixes. For Near page one pages, AI writes a search title, description, or new section aimed at the searches the page nearly ranks for, and the plugin shows how far each search moved afterwards.
 * **Scans from outside your site**: up to 100 pages per scan, requested from our servers.
-* **3 checks that need an outside view of your site**: whether each page is reachable by a crawler, and broken links across your pages, requested from our servers, within a limit per scan.
-* **AI Improvements**: AI-drafted titles, descriptions, headings, alt text (one page at a time or 10 images at a time across the site), internal links, expanded content, rewrites, and grammar fixes, plus search titles, descriptions and new sections aimed at a Near page one page's searches. Premium is billed yearly or monthly; the yearly plan includes 25 AI credits a year, and anyone on Premium can buy more.
+* **3 checks that need an outside view of your site**: whether each page is reachable by a crawler, and broken links across your pages, within a limit per scan.
+* **Pricing**: Premium is billed yearly or monthly; the yearly plan includes 25 AI credits a year, and anyone on Premium can buy more. Credits never expire.
 
-Everything in the "Runs on your site" list above works the same with or without Premium, and without registering.
+Everything in the first list above works the same with or without Premium, and without registering.
 
 == Installation ==
 
@@ -52,6 +56,14 @@ Everything in the "Runs on your site" list above works the same with or without 
 = Do I need an account to use this plugin? =
 
 No. The 36 on-page checks, their fixes, the editor panel, redirects, social tags, llms.txt, and Local SEO all work without an account. An account (free) is only needed for the Google reports and for Premium: AI Improvements, and outside scans and checks.
+
+= What is an orphan page? =
+
+A page that no other page or menu on your site links to. Search engines find pages mostly by following links, so an orphan page can go unnoticed even when it's in your sitemap. iCap SEO lists them under Content Scores and can add a link to each one from up to two related pages.
+
+= Does it work with Yoast SEO or Rank Math? =
+
+Yes, you can run iCap SEO alongside them. While another SEO plugin is active, iCap SEO leaves meta tags, canonical URLs, and schema output to it, and still runs its checks and reports. It does not import their settings.
 
 = Will this plugin change my content without asking? =
 
@@ -79,8 +91,8 @@ Used for site registration, subscription status, the free Google reports, and th
 
 * Service host: api.icapsolutions.com (API only, no web page)
 * Registration data: the site URL and name, the site's admin email address, the WordPress and plugin versions, and the site's time zone, plus the email address you enter when requesting a token.
-* Requests after registration: the site ID and access token issued at registration and the plugin version, with the post IDs or page keys involved. Scans fetch your public pages from our servers. Fix previews send the issue codes you select.
-* AI draft requests: the page's title and text, the site name, the post type, the target length, the titles of related posts offered as links, and the page's image URLs.
+* Requests after registration: the site ID and access token issued at registration and the plugin version, with the post IDs or page keys involved. Scans fetch your public pages from our servers. Fix previews send the issue codes you select. The Pages you changed list on SEO Performance sends the addresses of pages you changed through Near page one, with their target searches, to look up their current Search Console positions.
+* AI draft requests: the page's title and text, the site name, the post type, the target length, the titles of related posts offered as links, and the page's image URLs. Near page one suggestions also send the Search Console searches the page nearly ranks for.
 * Billing and Google connections: the address of your WordPress dashboard, so you can be sent back to it. Starting a checkout also sends the plan you chose (yearly or monthly).
 * When: when you click Get started, request a token, register, test the connection, run a scan, preview a fix, request an AI draft, or check billing status. Once the site is registered, opening the plugin's pages also refreshes billing status and loads saved results. Nothing is sent until you take one of these actions.
 * Privacy policy: https://www.icapsolutions.com/about/privacy-policy.html
@@ -110,7 +122,7 @@ Subscriptions and AI credit purchases are handled by Stripe Checkout and the Str
 
 Optional, free for registered sites. Connected from the Account tab with your own Google account, using read-only access. Your browser is sent to Google to approve access, and the data is fetched by the iCap SEO service and shown in your WordPress dashboard.
 
-* Data used: Search Console search performance and indexing data for properties you have verified, and Google Analytics (GA4) traffic data for the property you choose. Your Google account name and email are used to show which account is connected.
+* Data used: Search Console search performance (including which searches each page appears for) and indexing data for properties you have verified, and Google Analytics (GA4) traffic data for the property you choose. Your Google account name and email are used to show which account is connected.
 * When: when you connect the account, and when the Overview, SEO Performance, Site Analytics, Keywords, or Content Scores tabs request this data.
 * Revoke at any time from the plugin's Account tab or from your Google Account's connected apps page.
 * Google privacy policy: https://policies.google.com/privacy
@@ -136,6 +148,12 @@ Optional, off by default. Only if you tick "IndexNow pings" under Advanced on th
 6. Account — your plan, Google connection and billing in one place.
 
 == Changelog ==
+
+= 0.1.169 =
+* Screens and the readme now say 36 free on-site checks everywhere (a few still said 35).
+* The readme's External services section lists what Near page one sends: the searches a page nearly ranks for with AI suggestions, and the addresses and searches of pages you changed when their positions are looked up.
+* Translator notes for two AI credit labels.
+* Rewritten plugin description, and new FAQs on orphan pages and on using iCap SEO alongside Yoast SEO or Rank Math.
 
 = 0.1.168 =
 * Content Scores shows how many images on your published pages have no alt text, featured images included. With AI Improvements, iCap SEO looks at them 10 at a time and writes alt text for you to review and edit. Applying fills in every page that uses each image (WordPress keeps a revision of each) and the image's Media Library alt text when that's empty.

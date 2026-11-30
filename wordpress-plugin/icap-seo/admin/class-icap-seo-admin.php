@@ -2265,10 +2265,10 @@ class ICap_SEO_Admin
         }
 
         // The admin may have edited the suggestions before applying them.
-        $new_title = isset($_POST['search_title']) ? sanitize_text_field((string) wp_unslash($_POST['search_title'])) : '';
-        $new_description = isset($_POST['meta_description']) ? sanitize_text_field((string) wp_unslash($_POST['meta_description'])) : '';
-        $apply_title = !empty($_POST['apply_title']) && $new_title !== '';
-        $apply_description = !empty($_POST['apply_description']) && $new_description !== '';
+        $new_title = isset($_POST['search_title']) ? sanitize_text_field((string) wp_unslash($_POST['search_title'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in near_page_one_post_from_request().
+        $new_description = isset($_POST['meta_description']) ? sanitize_text_field((string) wp_unslash($_POST['meta_description'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in near_page_one_post_from_request().
+        $apply_title = !empty($_POST['apply_title']) && $new_title !== ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in near_page_one_post_from_request().
+        $apply_description = !empty($_POST['apply_description']) && $new_description !== ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in near_page_one_post_from_request().
         if (!$apply_title && !$apply_description) {
             $this->redirect_to_near_page_one('near_page_one_nothing_selected', $post->ID);
             return;
@@ -2504,7 +2504,7 @@ class ICap_SEO_Admin
         check_admin_referer('icap_seo_bulk_alt_generate');
         // Two AI requests that look at images can take a while.
         if (function_exists('set_time_limit')) {
-            @set_time_limit(120); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- some hosts disallow it; the default limit then applies.
+            @set_time_limit(120); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, Squiz.PHP.DiscouragedFunctions.Discouraged -- two image AI requests can outlast the default 30 s; some hosts disallow raising it, and then the default applies.
         }
 
         $drafts = $this->bulk_alt_drafts();

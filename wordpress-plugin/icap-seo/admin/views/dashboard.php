@@ -868,11 +868,9 @@ if ($notice_code === 'remediation_apply_title_updated') {
     }
 }
 if ($notice_code === 'bulk_alt_ready' || $notice_code === 'bulk_alt_applied') {
-    // phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only display state; changes nothing.
-    $bulk_alt_written = isset($_GET['bulk_alt_written']) ? absint(wp_unslash($_GET['bulk_alt_written'])) : 0;
-    $bulk_alt_images = isset($_GET['bulk_alt_images']) ? absint(wp_unslash($_GET['bulk_alt_images'])) : 0;
-    $bulk_alt_pages = isset($_GET['bulk_alt_pages']) ? absint(wp_unslash($_GET['bulk_alt_pages'])) : 0;
-    // phpcs:enable WordPress.Security.NonceVerification.Recommended
+    $bulk_alt_written = isset($_GET['bulk_alt_written']) ? absint(wp_unslash($_GET['bulk_alt_written'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display state; changes nothing.
+    $bulk_alt_images = isset($_GET['bulk_alt_images']) ? absint(wp_unslash($_GET['bulk_alt_images'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display state; changes nothing.
+    $bulk_alt_pages = isset($_GET['bulk_alt_pages']) ? absint(wp_unslash($_GET['bulk_alt_pages'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display state; changes nothing.
     if ($notice_code === 'bulk_alt_ready' && $bulk_alt_written > 0) {
         $notice_override_message = sprintf(
             /* translators: %d: number of images */
@@ -1052,7 +1050,7 @@ if ($notice_code === 'remediation_apply_noop') {
             <?php elseif (!$is_connected) : ?>
                 <div class="icap-seo-panel">
                     <h3><?php esc_html_e('Connect this site', 'icap-seo'); ?></h3>
-                    <p><?php esc_html_e('The 35 checks and their fixes already work without an account. Connecting this site, for free, adds your Google Search Console and Analytics reports.', 'icap-seo'); ?></p>
+                    <p><?php esc_html_e('The 36 checks and their fixes already work without an account. Connecting this site, for free, adds your Google Search Console and Analytics reports.', 'icap-seo'); ?></p>
                     <p>
                         <strong><?php esc_html_e('What\'s shared:', 'icap-seo'); ?></strong>
                         <?php esc_html_e('Connecting links this site to the iCap SEO service at api.icapsolutions.com. The service receives the email you enter, the site URL and name, the site\'s admin email address, the WordPress and plugin versions, and the site\'s time zone.', 'icap-seo'); ?>
@@ -1325,7 +1323,7 @@ if ($notice_code === 'remediation_apply_noop') {
                         <span class="icap-seo-local-batch-status" role="status"></span>
                     </p>
                     <p class="description">
-                        <?php esc_html_e('Runs the 35 free checks on every published page, a few at a time, on this site. Nothing is sent anywhere. Stay on this page until it finishes.', 'icap-seo'); ?>
+                        <?php esc_html_e('Runs the 36 free checks on every published page, a few at a time, on this site. Nothing is sent anywhere. Stay on this page until it finishes.', 'icap-seo'); ?>
                         <?php if ($content_scores_has_service_rows) : ?>
                             <?php esc_html_e('Pages your Premium scans cover keep their scan score, and the rest show their on-site score.', 'icap-seo'); ?>
                         <?php endif; ?>
@@ -1456,6 +1454,7 @@ if ($notice_code === 'remediation_apply_noop') {
             $bulk_alt_cost_text = !empty($ai_credit_pricing['metered']) && $bulk_alt_estimate > 0
                 /* translators: %s: typical number of AI credits */
                 ? sprintf(__('Usually about %s AI credits for 10 images.', 'icap-seo'), icap_seo_format_credits($bulk_alt_estimate * 2))
+                /* translators: %d: number of AI credits */
                 : sprintf(_n('Uses up to %d AI credit for 10 images.', 'Uses up to %d AI credits for 10 images.', 12, 'icap-seo'), 12);
             ?>
             <?php if ($bulk_alt_counts['images'] > 0 || !empty($bulk_alt_drafts)) : ?>
@@ -1695,7 +1694,7 @@ if ($notice_code === 'remediation_apply_noop') {
                 <?php if ($latest_scores_source === 'api') : ?>
                     <?php esc_html_e('Data source: live iCap SEO API scan results.', 'icap-seo'); ?>
                 <?php elseif (!$service_is_premium) : ?>
-                    <?php esc_html_e('Scores come from the 35 free checks on this site. Open any page for its results and fixes.', 'icap-seo'); ?>
+                    <?php esc_html_e('Scores come from the 36 free checks on this site. Open any page for its results and fixes.', 'icap-seo'); ?>
                 <?php else : ?>
                     <?php esc_html_e('Data source: placeholder fallback (API results unavailable for this view).', 'icap-seo'); ?>
                 <?php endif; ?>
@@ -3588,6 +3587,7 @@ if ($notice_code === 'remediation_apply_noop') {
                 $near_page_one_cost_text = !empty($ai_credit_pricing['metered']) && $near_page_one_cost_estimate > 0
                     /* translators: %s: typical number of AI credits */
                     ? sprintf(__('Usually about %s AI credits.', 'icap-seo'), icap_seo_format_credits($near_page_one_cost_estimate))
+                    /* translators: %d: number of AI credits */
                     : sprintf(_n('Uses %d AI credit.', 'Uses %d AI credits.', 2, 'icap-seo'), 2);
                 $near_page_one_section_cost_text = icap_seo_ai_credit_cost_text($ai_credit_pricing, 'content_depth', 4);
                 $near_page_one_changed_posts = get_posts([
@@ -4794,11 +4794,11 @@ if ($notice_code === 'remediation_apply_noop') {
                     </div>
                 </div>
             <?php else : ?>
-                <?php icap_seo_render_premium_panel(__('Premium improves your pages with AI, with 25 AI credits a year on the annual plan, and adds scans, broken-link, and reachability checks from outside your site. The 35 on-site checks, your site-wide score, and the Google reports are free.', 'icap-seo'), $overview_is_connected); ?>
+                <?php icap_seo_render_premium_panel(__('Premium improves your pages with AI, with 25 AI credits a year on the annual plan, and adds scans, broken-link, and reachability checks from outside your site. The 36 on-site checks, your site-wide score, and the Google reports are free.', 'icap-seo'), $overview_is_connected); ?>
             <?php endif; ?>
 
             <div class="icap-seo-feature-summary">
-                <p><?php esc_html_e('iCap SEO checks your pages — 35 checks run on this site, plus 3 that only the iCap SEO scan service can run from outside it — and fixes most of what it finds, with one click or with a preview you approve first.', 'icap-seo'); ?></p>
+                <p><?php esc_html_e('iCap SEO checks your pages — 36 checks run on this site, plus 3 that only the iCap SEO scan service can run from outside it — and fixes most of what it finds, with one click or with a preview you approve first.', 'icap-seo'); ?></p>
                 <ul>
                     <li><?php esc_html_e('Baseline on-page audit — title tags, meta descriptions, headings, paragraphs, content depth', 'icap-seo'); ?> <em>(<?php esc_html_e('Free, runs on this site', 'icap-seo'); ?>)</em></li>
                     <li><?php esc_html_e('Image checks — alt text, dimensions, lazy loading', 'icap-seo'); ?> <em>(<?php esc_html_e('Free, runs on this site', 'icap-seo'); ?>)</em></li>
