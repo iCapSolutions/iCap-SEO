@@ -80,11 +80,28 @@ class ICap_SEO_Plugin
             'batchUrl' => esc_url_raw(rest_url('icap-seo/v1/local-checks/batch')),
             'linksUrl' => esc_url_raw(rest_url('icap-seo/v1/local-checks/links')),
             'restNonce' => wp_create_nonce('wp_rest'),
+            'scanContinueUrl' => esc_url_raw(rest_url('icap-seo/v1/scan-continuation')),
         ]);
     }
 
     public function register_rest_routes(): void
     {
+        // While the Overview is open, it calls this to keep a large full scan moving
+        // (WP-Cron only runs when the site gets visits) and to show progress.
+        register_rest_route('icap-seo/v1', '/scan-continuation', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'callback' => function (): WP_REST_Response {
+                $this->service_client->continue_scan();
+                $progress = $this->service_client->get_scan_continuation_progress();
+                return new WP_REST_Response([
+                    'remaining' => $progress['remaining'] ?? 0,
+                    'total' => $progress['total'] ?? 0,
+                    'scanned' => $progress['scanned'] ?? 0,
+                ]);
+            },
+            'permission_callback' => static fn(): bool => current_user_can('manage_options'),
+        ]);
+
         register_rest_route('icap-seo/v1', '/local-checks/batch', [
             'methods' => WP_REST_Server::CREATABLE,
             'callback' => static function (WP_REST_Request $request): WP_REST_Response {
