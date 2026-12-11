@@ -4,7 +4,7 @@ Tags: seo audit, seo checker, orphan pages, internal links, schema
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.169
+Stable tag: 0.1.170
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,7 +38,7 @@ Registering the site (free) connects it to the iCap SEO service, which runs on o
 A Premium subscription adds, on top of that:
 
 * **AI Improvements**: AI-drafted titles, meta descriptions, headings, alt text (one page at a time, or 10 images at a time across the site), internal links, expanded content, rewrites, and grammar fixes. For Near page one pages, AI writes a search title, description, or new section aimed at the searches the page nearly ranks for, and the plugin shows how far each search moved afterwards.
-* **Scans from outside your site**: up to 100 pages per scan, requested from our servers.
+* **Scans from outside your site**: up to 1,000 pages per scan, including products and other public content types, requested from our servers.
 * **3 checks that need an outside view of your site**: whether each page is reachable by a crawler, and broken links across your pages, within a limit per scan.
 * **Pricing**: Premium is billed yearly or monthly; the yearly plan includes 25 AI credits a year, and anyone on Premium can buy more. Credits never expire.
 
@@ -148,6 +148,11 @@ Optional, off by default. Only if you tick "IndexNow pings" under Advanced on th
 6. Account — your plan, Google connection and billing in one place.
 
 == Changelog ==
+
+= 0.1.170 =
+* Full scans now reach up to 1,000 pages, including products and other public content types, instead of stopping at 100. Pages beyond the first few are scanned in the background, a few at a time.
+* The Overview shows how far a large scan has got ("340 of 661 pages scanned") and keeps it moving while the page is open, so quiet sites don't wait on visitors to drive WordPress's scheduler.
+* Background scanning saves its progress after every batch, so a host that stops long requests can't make it repeat or lose pages.
 
 = 0.1.169 =
 * Screens and the readme now say 36 free on-site checks everywhere (a few still said 35).

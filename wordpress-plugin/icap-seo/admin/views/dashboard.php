@@ -4744,23 +4744,22 @@ if ($notice_code === 'remediation_apply_noop') {
                         </p>
                     <?php endif; ?>
                     <?php
-                    $overview_scan_queue = get_option(ICap_SEO_Service_Client::SCAN_CONTINUATION_OPTION, []);
-                    $overview_scan_pages_left = is_array($overview_scan_queue)
-                        ? count((array) ($overview_scan_queue['wp_post_ids'] ?? [])) + count((array) ($overview_scan_queue['content_keys'] ?? []))
-                        : 0;
+                    $overview_scan_progress = $this->service_client->get_scan_continuation_progress();
                     ?>
-                    <?php if ($overview_scan_pages_left > 0) : ?>
-                        <p class="notice notice-info inline" style="padding:8px 12px;">
+                    <?php if ($overview_scan_progress !== null) : ?>
+                        <p class="notice notice-info inline icap-seo-scan-continuation" style="padding:8px 12px;"
+                            data-remaining="<?php echo esc_attr((string) $overview_scan_progress['remaining']); ?>"
+                            data-done-label="<?php esc_attr_e('Full scan finished. Reload the page to see every score.', 'icap-seo'); ?>"
+                            data-progress-label="<?php
+                                /* translators: 1: pages scanned so far, 2: total pages in this scan */
+                                esc_attr_e('Full scan in progress: %1$d of %2$d pages scanned. The rest are checked in the background, a few at a time, and their scores appear as each batch finishes. Keeping this page open speeds it up.', 'icap-seo');
+                            ?>">
                             <?php
                             echo esc_html(sprintf(
-                                /* translators: %d: number of pages still to scan */
-                                _n(
-                                    'Full scan in progress: %d more page is being checked in the background. Its score appears when it finishes.',
-                                    'Full scan in progress: %d more pages are being checked in the background, a few at a time. Their scores appear as each batch finishes.',
-                                    $overview_scan_pages_left,
-                                    'icap-seo'
-                                ),
-                                $overview_scan_pages_left
+                                /* translators: 1: pages scanned so far, 2: total pages in this scan */
+                                __('Full scan in progress: %1$d of %2$d pages scanned. The rest are checked in the background, a few at a time, and their scores appear as each batch finishes. Keeping this page open speeds it up.', 'icap-seo'),
+                                $overview_scan_progress['scanned'],
+                                $overview_scan_progress['total']
                             ));
                             ?>
                         </p>
