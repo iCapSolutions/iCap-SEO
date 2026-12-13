@@ -440,4 +440,48 @@
             });
         });
     });
+
+    // A large full scan finishes in the background a few pages at a time. WP-Cron
+    // only runs when the site gets visits, so while the Overview is open, keep
+    // asking for the next batch and show how far along it is.
+    document.querySelectorAll('.icap-seo-scan-continuation').forEach(function (notice) {
+        var settings = window.icapSeoAdmin;
+        if (!settings || !settings.scanContinueUrl || parseInt(notice.getAttribute('data-remaining'), 10) <= 0) {
+            return;
+        }
+        var failures = 0;
+
+        function step() {
+            fetch(settings.scanContinueUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': settings.restNonce },
+                body: '{}'
+            }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error('continue failed');
+                }
+                return response.json();
+            }).then(function (result) {
+                failures = 0;
+                if (!result.remaining) {
+                    notice.textContent = notice.getAttribute('data-done-label');
+                    notice.classList.remove('notice-info');
+                    notice.classList.add('notice-success');
+                    return;
+                }
+                notice.textContent = notice.getAttribute('data-progress-label')
+                    .replace('%1$d', result.scanned)
+                    .replace('%2$d', result.total);
+                window.setTimeout(step, 3000);
+            }).catch(function () {
+                failures += 1;
+                if (failures < 5) {
+                    window.setTimeout(step, 30000);
+                }
+            });
+        }
+
+        window.setTimeout(step, 2000);
+    });
 }());

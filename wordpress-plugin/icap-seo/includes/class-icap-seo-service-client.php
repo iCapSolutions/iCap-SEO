@@ -25,11 +25,22 @@ class ICap_SEO_Service_Client
     public const SCAN_CONTINUATION_HOOK = 'icap_seo_continue_scan';
     // Small enough that one batch finishes well inside the service's request time limit.
     private const SCAN_CONTINUATION_BATCH_SIZE = 5;
-    // Each cron run stops starting new batches after this long, then schedules the next run.
-    private const SCAN_CONTINUATION_SECONDS_PER_RUN = 60;
-    // A full scan covers at most 100 pages, so 40 batches is plenty; stops a runaway loop.
-    private const SCAN_CONTINUATION_MAX_ROUNDS = 40;
+    // Each run stops starting new batches after this long, then schedules the next run. Kept
+    // short because many hosts stop PHP requests at 30 seconds; the queue is saved after every
+    // batch, so a run cut off mid-batch only repeats that batch.
+    public const SCAN_CONTINUATION_SECONDS_PER_RUN = 20;
+    // A full scan covers up to 1,000 pages (200 batches of 5); stops a runaway loop.
+    private const SCAN_CONTINUATION_MAX_ROUNDS = 260;
     private const SCAN_CONTINUATION_MAX_FAILURES = 3;
+    // Stops WP-Cron and the open Overview page from scanning the same batch at once.
+    private const SCAN_CONTINUATION_LOCK = 'icap_seo_scan_continuation_lock';
+    // A full scan the service couldn't start because the site was busy (maintenance mode,
+    // rate limiting, an overloaded host), retried in the background after 5, 10, 20 and
+    // 40 minutes.
+    public const SCAN_RETRY_OPTION = 'icap_seo_scan_retry';
+    public const SCAN_RETRY_HOOK = 'icap_seo_retry_full_scan';
+    private const SCAN_RETRY_MAX_ATTEMPTS = 4;
+    private const SCAN_RETRY_FIRST_DELAY = 5 * MINUTE_IN_SECONDS;
 
     private ?array $content_scores_index_cache = null;
     // Error code from the most recent service response, so the admin page can
@@ -1072,11 +1083,68 @@ class ICap_SEO_Service_Client
             $this->clear_content_scores_cache();
         }
 
-        if ($scan_mode === 'full_site' && $result['success']) {
-            $this->queue_scan_continuation(is_array($result['data'] ?? null) ? $result['data'] : []);
+        if ($scan_mode === 'full_site') {
+            if ($result['success']) {
+                $this->clear_full_scan_retry();
+                $this->queue_scan_continuation(is_array($result['data'] ?? null) ? $result['data'] : []);
+            } elseif ($this->extract_error_code($result) === 'site_temporarily_unavailable') {
+                $this->schedule_full_scan_retry();
+            } else {
+                $this->clear_full_scan_retry();
+            }
         }
 
         return $result;
+    }
+
+    /**
+     * The site was busy when a full scan started: try again later, waiting twice as long
+     * each time, and give up after a few attempts.
+     */
+    private function schedule_full_scan_retry(): void
+    {
+        $state = get_option(self::SCAN_RETRY_OPTION, []);
+        $attempts = is_array($state) ? absint($state['attempts'] ?? 0) : 0;
+        wp_clear_scheduled_hook(self::SCAN_RETRY_HOOK);
+        if ($attempts >= self::SCAN_RETRY_MAX_ATTEMPTS) {
+            delete_option(self::SCAN_RETRY_OPTION);
+            return;
+        }
+        $next = time() + self::SCAN_RETRY_FIRST_DELAY * (2 ** $attempts);
+        update_option(self::SCAN_RETRY_OPTION, ['attempts' => $attempts + 1, 'next' => $next], false);
+        wp_schedule_single_event($next, self::SCAN_RETRY_HOOK);
+    }
+
+    private function clear_full_scan_retry(): void
+    {
+        delete_option(self::SCAN_RETRY_OPTION);
+        wp_clear_scheduled_hook(self::SCAN_RETRY_HOOK);
+    }
+
+    /**
+     * WP-Cron: start the full scan that was postponed because the site was busy.
+     */
+    public function retry_full_scan(): void
+    {
+        if (!is_array(get_option(self::SCAN_RETRY_OPTION, null))) {
+            return;
+        }
+        $this->trigger_scan('full_site');
+    }
+
+    /**
+     * When the next automatic attempt at a postponed full scan runs, or null when none is
+     * waiting.
+     *
+     * @return array{attempts:int,next:int}|null
+     */
+    public function get_full_scan_retry(): ?array
+    {
+        $state = get_option(self::SCAN_RETRY_OPTION, null);
+        if (!is_array($state) || absint($state['next'] ?? 0) === 0) {
+            return null;
+        }
+        return ['attempts' => absint($state['attempts'] ?? 0), 'next' => absint($state['next'])];
     }
 
     /**
@@ -1091,6 +1159,9 @@ class ICap_SEO_Service_Client
             'rounds' => 0,
             'failures' => 0,
         ];
+        $summary = is_array($scan_data['summary'] ?? null) ? $scan_data['summary'] : [];
+        $queue['total'] = absint($summary['content_processed'] ?? 0) + absint($summary['content_failed'] ?? 0)
+            + count($queue['wp_post_ids']) + count($queue['content_keys']);
 
         if (empty($queue['wp_post_ids']) && empty($queue['content_keys'])) {
             delete_option(self::SCAN_CONTINUATION_OPTION);
@@ -1105,14 +1176,40 @@ class ICap_SEO_Service_Client
     }
 
     /**
-     * WP-Cron callback: scan the pages a full scan didn't reach, in small batches so each
-     * request finishes well inside the service's time limit.
+     * Progress of a full scan still running in the background, or null when none is.
+     *
+     * @return array{remaining:int,total:int,scanned:int}|null
      */
-    public function continue_scan(): void
+    public function get_scan_continuation_progress(): ?array
     {
         $queue = get_option(self::SCAN_CONTINUATION_OPTION, []);
         if (!is_array($queue)) {
+            return null;
+        }
+        $remaining = count((array) ($queue['wp_post_ids'] ?? [])) + count((array) ($queue['content_keys'] ?? []));
+        if ($remaining === 0) {
+            return null;
+        }
+        $total = max($remaining, absint($queue['total'] ?? 0));
+        return ['remaining' => $remaining, 'total' => $total, 'scanned' => $total - $remaining];
+    }
+
+    /**
+     * Scan the pages a full scan didn't reach, in small batches so each request finishes well
+     * inside the service's time limit. Runs from WP-Cron, and from the Overview page while it
+     * is open so a quiet site doesn't wait for visitors to drive WP-Cron.
+     */
+    public function continue_scan(int $seconds_budget = self::SCAN_CONTINUATION_SECONDS_PER_RUN): void
+    {
+        if (get_transient(self::SCAN_CONTINUATION_LOCK)) {
+            return;
+        }
+        set_transient(self::SCAN_CONTINUATION_LOCK, 1, 2 * MINUTE_IN_SECONDS);
+
+        $queue = get_option(self::SCAN_CONTINUATION_OPTION, []);
+        if (!is_array($queue)) {
             delete_option(self::SCAN_CONTINUATION_OPTION);
+            delete_transient(self::SCAN_CONTINUATION_LOCK);
             return;
         }
 
@@ -1120,14 +1217,24 @@ class ICap_SEO_Service_Client
         $content_keys = $this->sanitize_content_key_list($queue['content_keys'] ?? []);
         $rounds = (int) ($queue['rounds'] ?? 0);
         $failures = (int) ($queue['failures'] ?? 0);
+        $total = absint($queue['total'] ?? 0);
         $started = time();
         $retry_later = false;
+        $save = function () use (&$wp_post_ids, &$content_keys, &$rounds, &$failures, $total): void {
+            update_option(self::SCAN_CONTINUATION_OPTION, [
+                'wp_post_ids' => $wp_post_ids,
+                'content_keys' => $content_keys,
+                'rounds' => $rounds,
+                'failures' => $failures,
+                'total' => $total,
+            ], false);
+        };
 
         while ((!empty($wp_post_ids) || !empty($content_keys))
             && $rounds < self::SCAN_CONTINUATION_MAX_ROUNDS
-            && time() - $started < self::SCAN_CONTINUATION_SECONDS_PER_RUN) {
-            $batch_ids = array_splice($wp_post_ids, 0, self::SCAN_CONTINUATION_BATCH_SIZE);
-            $batch_keys = array_splice($content_keys, 0, max(0, self::SCAN_CONTINUATION_BATCH_SIZE - count($batch_ids)));
+            && time() - $started < $seconds_budget) {
+            $batch_ids = array_slice($wp_post_ids, 0, self::SCAN_CONTINUATION_BATCH_SIZE);
+            $batch_keys = array_slice($content_keys, 0, max(0, self::SCAN_CONTINUATION_BATCH_SIZE - count($batch_ids)));
             $rounds++;
 
             $result = $this->trigger_scan('content', [
@@ -1137,6 +1244,9 @@ class ICap_SEO_Service_Client
             ]);
 
             if ($result['success']) {
+                // Only now take the batch off the queue, so a run cut off mid-request repeats it.
+                $wp_post_ids = array_slice($wp_post_ids, count($batch_ids));
+                $content_keys = array_slice($content_keys, count($batch_keys));
                 $failures = 0;
                 $data = is_array($result['data'] ?? null) ? $result['data'] : [];
                 // Pages this batch didn't reach go back on the queue.
@@ -1148,6 +1258,7 @@ class ICap_SEO_Service_Client
                     $this->sanitize_content_key_list($data['remaining_content_keys'] ?? []),
                     $content_keys
                 )));
+                $save();
                 continue;
             }
 
@@ -1162,25 +1273,24 @@ class ICap_SEO_Service_Client
             }
             if ($error_code === 'content_not_found') {
                 // These pages are gone from the site; skip them.
+                $wp_post_ids = array_slice($wp_post_ids, count($batch_ids));
+                $content_keys = array_slice($content_keys, count($batch_keys));
+                $save();
                 continue;
             }
-            $wp_post_ids = array_merge($batch_ids, $wp_post_ids);
-            $content_keys = array_merge($batch_keys, $content_keys);
             $retry_later = true;
             break;
         }
 
+        delete_transient(self::SCAN_CONTINUATION_LOCK);
+
         if ($rounds >= self::SCAN_CONTINUATION_MAX_ROUNDS || (empty($wp_post_ids) && empty($content_keys))) {
             delete_option(self::SCAN_CONTINUATION_OPTION);
+            wp_clear_scheduled_hook(self::SCAN_CONTINUATION_HOOK);
             return;
         }
 
-        update_option(self::SCAN_CONTINUATION_OPTION, [
-            'wp_post_ids' => $wp_post_ids,
-            'content_keys' => $content_keys,
-            'rounds' => $rounds,
-            'failures' => $failures,
-        ], false);
+        $save();
         if (!wp_next_scheduled(self::SCAN_CONTINUATION_HOOK)) {
             wp_schedule_single_event(time() + ($retry_later ? MINUTE_IN_SECONDS : 0), self::SCAN_CONTINUATION_HOOK);
         }

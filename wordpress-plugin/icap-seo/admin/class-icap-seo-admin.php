@@ -1523,6 +1523,13 @@ class ICap_SEO_Admin
             $this->redirect_with_notice('rate_limited', 'overview');
             return;
         }
+        if ($error_code === 'site_temporarily_unavailable') {
+            $this->redirect_with_notice(
+                $this->service_client->get_full_scan_retry() !== null ? 'scan_site_busy' : 'scan_site_busy_no_retry',
+                'overview'
+            );
+            return;
+        }
 
         $this->redirect_with_notice('scan_failed', 'overview');
     }

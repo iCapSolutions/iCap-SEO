@@ -47,7 +47,7 @@ Connect Google Search Console and Google Analytics on the **Account** tab to fil
 **Near page one** pages: ones Google shows at positions 8 to 20 for real searches, the quickest traffic to win.
 With AI Improvements, **Optimize title and description** writes suggestions aimed at those searches for you
 to review before anything changes. With Premium active, click
-**Trigger Full Scan** in **Overview**. Scans cover up to 100 pages and include the 3 checks run from
+**Trigger Full Scan** in **Overview**. Scans cover up to 1,000 pages (products and other public content types included) and include the 3 checks run from
 outside your site (page reachability, and broken internal and external links). Scan status updates in place.
 
 ## 5. Review your results

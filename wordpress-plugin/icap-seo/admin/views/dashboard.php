@@ -580,6 +580,8 @@ $notice_map = [
     'connection_unreachable' => ['type' => 'error', 'message' => __('Connection test could not reach the API. Verify network access and API availability.', 'icap-seo')],
     'connection_failed' => ['type' => 'error', 'message' => __('Connection test failed with an unexpected API response. Check logs and retry.', 'icap-seo')],
     'scan_queued' => ['type' => 'updated', 'message' => __('Scan request queued.', 'icap-seo')],
+    'scan_site_busy_no_retry' => ['type' => 'warning', 'message' => __('Your site was still busy after several automatic attempts (it may be updating, under heavy load or limiting requests). Try the full scan again later.', 'icap-seo')],
+    'scan_site_busy' => ['type' => 'warning', 'message' => __('Your site was busy when the scan started (it may be updating, under heavy load or limiting requests). The full scan will try again automatically in a few minutes.', 'icap-seo')],
     'scan_premium_required' => ['type' => 'error', 'message' => __('Scans from the iCap SEO service are part of Premium. The 36 on-site checks still run on every page under Content Scores, free.', 'icap-seo')],
     'content_rescan_complete' => ['type' => 'updated', 'message' => __('Page rescan completed. Recommendations refreshed from the latest scan snapshot.', 'icap-seo')],
     'content_rescan_key_missing' => ['type' => 'error', 'message' => __('Page rescan failed: content key is required.', 'icap-seo')],
@@ -967,7 +969,7 @@ if ($notice_code === 'remediation_apply_noop') {
     </h1>
     <p><?php esc_html_e('SEO intelligence for WordPress sites by iCapSolutions.', 'icap-seo'); ?></p>
     <?php if ($notice_code !== '' && isset($notice_map[$notice_code])) : ?>
-        <div class="notice icap-seo-action-notice <?php echo esc_attr(['error' => 'notice-error', 'info' => 'notice-info'][$notice_map[$notice_code]['type']] ?? 'notice-success'); ?> is-dismissible">
+        <div class="notice icap-seo-action-notice <?php echo esc_attr(['error' => 'notice-error', 'info' => 'notice-info', 'warning' => 'notice-warning'][$notice_map[$notice_code]['type']] ?? 'notice-success'); ?> is-dismissible">
             <p><?php echo esc_html($notice_override_message !== '' ? $notice_override_message : $notice_map[$notice_code]['message']); ?></p>
         </div>
     <?php endif; ?>
@@ -4744,23 +4746,36 @@ if ($notice_code === 'remediation_apply_noop') {
                         </p>
                     <?php endif; ?>
                     <?php
-                    $overview_scan_queue = get_option(ICap_SEO_Service_Client::SCAN_CONTINUATION_OPTION, []);
-                    $overview_scan_pages_left = is_array($overview_scan_queue)
-                        ? count((array) ($overview_scan_queue['wp_post_ids'] ?? [])) + count((array) ($overview_scan_queue['content_keys'] ?? []))
-                        : 0;
+                    $overview_scan_progress = $this->service_client->get_scan_continuation_progress();
                     ?>
-                    <?php if ($overview_scan_pages_left > 0) : ?>
-                        <p class="notice notice-info inline" style="padding:8px 12px;">
+                    <?php
+                    $overview_scan_retry = $overview_scan_progress === null ? $this->service_client->get_full_scan_retry() : null;
+                    ?>
+                    <?php if ($overview_scan_retry !== null) : ?>
+                        <p class="notice notice-warning inline" style="padding:8px 12px;">
                             <?php
                             echo esc_html(sprintf(
-                                /* translators: %d: number of pages still to scan */
-                                _n(
-                                    'Full scan in progress: %d more page is being checked in the background. Its score appears when it finishes.',
-                                    'Full scan in progress: %d more pages are being checked in the background, a few at a time. Their scores appear as each batch finishes.',
-                                    $overview_scan_pages_left,
-                                    'icap-seo'
-                                ),
-                                $overview_scan_pages_left
+                                /* translators: %s: time of the next automatic attempt, in the site's time zone */
+                                __('Your site was busy when the last full scan started. It will try again automatically at %s.', 'icap-seo'),
+                                wp_date(get_option('time_format'), $overview_scan_retry['next'])
+                            ));
+                            ?>
+                        </p>
+                    <?php endif; ?>
+                    <?php if ($overview_scan_progress !== null) : ?>
+                        <p class="notice notice-info inline icap-seo-scan-continuation" style="padding:8px 12px;"
+                            data-remaining="<?php echo esc_attr((string) $overview_scan_progress['remaining']); ?>"
+                            data-done-label="<?php esc_attr_e('Full scan finished. Reload the page to see every score.', 'icap-seo'); ?>"
+                            data-progress-label="<?php
+                                /* translators: 1: pages scanned so far, 2: total pages in this scan */
+                                esc_attr_e('Full scan in progress: %1$d of %2$d pages scanned. The rest are checked in the background, a few at a time, and their scores appear as each batch finishes. Keeping this page open speeds it up.', 'icap-seo');
+                            ?>">
+                            <?php
+                            echo esc_html(sprintf(
+                                /* translators: 1: pages scanned so far, 2: total pages in this scan */
+                                __('Full scan in progress: %1$d of %2$d pages scanned. The rest are checked in the background, a few at a time, and their scores appear as each batch finishes. Keeping this page open speeds it up.', 'icap-seo'),
+                                $overview_scan_progress['scanned'],
+                                $overview_scan_progress['total']
                             ));
                             ?>
                         </p>
