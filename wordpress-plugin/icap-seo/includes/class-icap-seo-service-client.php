@@ -34,6 +34,13 @@ class ICap_SEO_Service_Client
     private const SCAN_CONTINUATION_MAX_FAILURES = 3;
     // Stops WP-Cron and the open Overview page from scanning the same batch at once.
     private const SCAN_CONTINUATION_LOCK = 'icap_seo_scan_continuation_lock';
+    // A full scan the service couldn't start because the site was busy (maintenance mode,
+    // rate limiting, an overloaded host), retried in the background after 5, 10, 20 and
+    // 40 minutes.
+    public const SCAN_RETRY_OPTION = 'icap_seo_scan_retry';
+    public const SCAN_RETRY_HOOK = 'icap_seo_retry_full_scan';
+    private const SCAN_RETRY_MAX_ATTEMPTS = 4;
+    private const SCAN_RETRY_FIRST_DELAY = 5 * MINUTE_IN_SECONDS;
 
     private ?array $content_scores_index_cache = null;
     // Error code from the most recent service response, so the admin page can
@@ -1076,11 +1083,68 @@ class ICap_SEO_Service_Client
             $this->clear_content_scores_cache();
         }
 
-        if ($scan_mode === 'full_site' && $result['success']) {
-            $this->queue_scan_continuation(is_array($result['data'] ?? null) ? $result['data'] : []);
+        if ($scan_mode === 'full_site') {
+            if ($result['success']) {
+                $this->clear_full_scan_retry();
+                $this->queue_scan_continuation(is_array($result['data'] ?? null) ? $result['data'] : []);
+            } elseif ($this->extract_error_code($result) === 'site_temporarily_unavailable') {
+                $this->schedule_full_scan_retry();
+            } else {
+                $this->clear_full_scan_retry();
+            }
         }
 
         return $result;
+    }
+
+    /**
+     * The site was busy when a full scan started: try again later, waiting twice as long
+     * each time, and give up after a few attempts.
+     */
+    private function schedule_full_scan_retry(): void
+    {
+        $state = get_option(self::SCAN_RETRY_OPTION, []);
+        $attempts = is_array($state) ? absint($state['attempts'] ?? 0) : 0;
+        wp_clear_scheduled_hook(self::SCAN_RETRY_HOOK);
+        if ($attempts >= self::SCAN_RETRY_MAX_ATTEMPTS) {
+            delete_option(self::SCAN_RETRY_OPTION);
+            return;
+        }
+        $next = time() + self::SCAN_RETRY_FIRST_DELAY * (2 ** $attempts);
+        update_option(self::SCAN_RETRY_OPTION, ['attempts' => $attempts + 1, 'next' => $next], false);
+        wp_schedule_single_event($next, self::SCAN_RETRY_HOOK);
+    }
+
+    private function clear_full_scan_retry(): void
+    {
+        delete_option(self::SCAN_RETRY_OPTION);
+        wp_clear_scheduled_hook(self::SCAN_RETRY_HOOK);
+    }
+
+    /**
+     * WP-Cron: start the full scan that was postponed because the site was busy.
+     */
+    public function retry_full_scan(): void
+    {
+        if (!is_array(get_option(self::SCAN_RETRY_OPTION, null))) {
+            return;
+        }
+        $this->trigger_scan('full_site');
+    }
+
+    /**
+     * When the next automatic attempt at a postponed full scan runs, or null when none is
+     * waiting.
+     *
+     * @return array{attempts:int,next:int}|null
+     */
+    public function get_full_scan_retry(): ?array
+    {
+        $state = get_option(self::SCAN_RETRY_OPTION, null);
+        if (!is_array($state) || absint($state['next'] ?? 0) === 0) {
+            return null;
+        }
+        return ['attempts' => absint($state['attempts'] ?? 0), 'next' => absint($state['next'])];
     }
 
     /**

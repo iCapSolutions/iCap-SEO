@@ -46,6 +46,7 @@ class ICap_SEO_Plugin
         add_action('before_delete_post', [$this, 'ping_indexnow_on_delete']);
         add_action('wp_trash_post', [$this, 'ping_indexnow_on_delete']);
         add_action(ICap_SEO_Service_Client::SCAN_CONTINUATION_HOOK, [$this->service_client, 'continue_scan']);
+        add_action(ICap_SEO_Service_Client::SCAN_RETRY_HOOK, [$this->service_client, 'retry_full_scan']);
         $this->admin->register_admin_actions();
         $this->admin->register_list_table_columns();
     }

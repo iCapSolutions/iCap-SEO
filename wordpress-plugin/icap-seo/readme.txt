@@ -153,6 +153,7 @@ Optional, off by default. Only if you tick "IndexNow pings" under Advanced on th
 * Full scans now reach up to 1,000 pages, including products and other public content types, instead of stopping at 100. Pages beyond the first few are scanned in the background, a few at a time.
 * The Overview shows how far a large scan has got ("340 of 661 pages scanned") and keeps it moving while the page is open, so quiet sites don't wait on visitors to drive WordPress's scheduler.
 * Background scanning saves its progress after every batch, so a host that stops long requests can't make it repeat or lose pages.
+* If your site is busy when a full scan starts (updating, under heavy load or limiting requests), the scan tries again automatically after a few minutes instead of scanning a partial list, and the Overview shows when.
 
 = 0.1.169 =
 * Screens and the readme now say 36 free on-site checks everywhere (a few still said 35).
